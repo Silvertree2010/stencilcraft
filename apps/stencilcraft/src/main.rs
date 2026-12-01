@@ -2011,6 +2011,7 @@ pub fn default_workspace() -> Arc<Workspace<WorkspacePanel>> {
 
 /// Silhouette's right-hand panel strip, in full.
 const FULL_PANELS: &[WorkspacePanel] = &[
+    WorkspacePanel::FillColor,
     WorkspacePanel::Transform,
     WorkspacePanel::Replicate,
     WorkspacePanel::Offset,
@@ -2023,7 +2024,6 @@ const FULL_PANELS: &[WorkspacePanel] = &[
     WorkspacePanel::Contour,
     WorkspacePanel::Library,
     WorkspacePanel::Glyphs,
-    WorkspacePanel::FillColor,
     WorkspacePanel::LineStyle,
     WorkspacePanel::SelectByColor,
     WorkspacePanel::History,
@@ -2041,8 +2041,8 @@ const FULL_PANELS: &[WorkspacePanel] = &[
 /// Starter Mode's few panels, as in Silhouette (Page Setup, Fill, Line Style, Trace,
 /// Transform, Replicate, Text Style).
 const STARTER_PANELS: &[WorkspacePanel] = &[
-    WorkspacePanel::PageSetup,
     WorkspacePanel::FillColor,
+    WorkspacePanel::PageSetup,
     WorkspacePanel::LineStyle,
     WorkspacePanel::Trace,
     WorkspacePanel::Transform,
@@ -8617,6 +8617,22 @@ mod tests {
 
         assert!(app.send_mode);
         assert_eq!(app.workspace, properties_forward);
+    }
+
+    #[test]
+    fn fill_color_is_visible_in_both_default_panel_modes() {
+        for workspace in [default_workspace(), starter_workspace()] {
+            let mut activated = workspace.clone();
+            Arc::make_mut(&mut activated)
+                .apply(
+                    Action::activate(WorkspacePanel::FillColor),
+                    false,
+                    panel_permissions,
+                )
+                .unwrap();
+            assert_eq!(workspace, activated, "Fill Color is already active");
+            assert!(workspace.validate().is_ok());
+        }
     }
 
     #[test]
