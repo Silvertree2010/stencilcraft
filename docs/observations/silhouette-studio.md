@@ -2,6 +2,8 @@
 
 Notes from driving Silhouette Studio (Basic edition, Windows 11 VM) through its normal UI, in our own words. See the clean-room posture in [`../reference-apps.md`](../reference-apps.md). The app version each session was made against is noted in the section headings.
 
+Colour caution (2026-12-04): the screen captures of the 2026-11-02 and 2026-11-03 VM sessions swapped red and blue, so a colour those sections describe by eye ("blue", "red") may be the other one; numbers Studio printed, such as Select by Color labels, are right. The 2026-11-23 and later sessions on hardware are not affected.
+
 ## Interface tour (2026-11-02, SS 5.0.539 Basic)
 
 - Launch: splash "Initializing", then Home screen: top menu (File Edit View Panels Object Help); dark top bar with Home icon, "Starter mode" toggle, DESIGN / STORE / LIBRARY / SEND tabs. Home shows "New Document" carousel, Recent Library Files, News & Updates feed.
@@ -155,7 +157,7 @@ Driven over RDP on a physical Windows 11 Pro machine (Intel HD P530; OpenGL is r
 - Trace › Advanced: High Pass (Off) 0.00, Low Pass (Off) 0.00, Scale 10, Trace Quality a 5-stop slider Low…Max (middle default, hint "a healthy balance between speed and memory consumption"), and **Trace Preview Display: Solid Fill | Outline**. Outline dims the image and draws the would-be cut lines in yellow.
 - Trace result: one **compound path** of red, unfilled, 0.00 pt lines; the source image is kept unchanged underneath. Four shapes became one selection W 1.740 × H 0.968 in at X 0.130, Y 0.267 — within about 0.003 in of the source pixel edges at 300 dpi (slightly outside). After tracing, the trace area is cleared and the panel greys out again. No colour/multi-layer trace option exists in Basic.
 - Send tab, no machine connected: unchanged from 5.0.539. The machine picker lists only the default ("CAMEO 5 (Default)"); no Send, Test, Load/Unload or calibration controls are shown until a machine is connected, so those stay unobserved. The Send gear menu is the same as 5.0.539 (no calibration entry).
-- Send preview line colours: Tool 1 lines are drawn **red** and Tool 2 **blue** (the overlay buttons' icons use the same colours). This is the reverse of the 5.0.539 note above; unverified whether the version changed it or the earlier note was swapped.
+- Send preview line colours: Tool 1 lines are drawn **red** and Tool 2 **blue** (the overlay buttons' icons use the same colours). This is the reverse of the 5.0.539 note above, whose VM capture swapped red and blue (see the colour caution at the top).
 
 ## Drawing and point-editing tools (2026-11-24, SS 5.0.556 Basic)
 
