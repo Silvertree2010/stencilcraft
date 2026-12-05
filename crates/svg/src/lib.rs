@@ -721,12 +721,13 @@ fn build_legacy_layers(
     Ok(ids)
 }
 
-/// A group's display name: its Inkscape label or id, else `group-N` by position.
+/// A group's display name: its Inkscape label, else its id, else `group-N` by position.
 fn group_name(group: &craft_svg::paths::Group<SvgKind>, index: usize) -> String {
-    group
-        .label
-        .clone()
-        .filter(|s| !s.is_empty())
+    [&group.label, &group.source_id]
+        .into_iter()
+        .flatten()
+        .find(|s| !s.is_empty())
+        .cloned()
         .unwrap_or_else(|| format!("group-{}", index + 1))
 }
 
@@ -787,11 +788,31 @@ fn attach_groups(
             });
         }
     }
+    // The document nests groups at most MAX_GROUP_DEPTH deep: deeper groups are not kept,
+    // and their shapes join the deepest kept ancestor ("home") instead of failing the import.
+    let mut depth = vec![0usize; groups.len()];
+    for (index, group) in groups.iter().enumerate() {
+        // Parents precede children, so a parent's depth is already known.
+        depth[index] = group
+            .parent
+            .and_then(|p| depth.get(p))
+            .map_or(0, |d| d.saturating_add(1));
+    }
+    let max_depth = stencilcraft_doc::canvas::MAX_GROUP_DEPTH;
+    let home = |mut at: Option<usize>| {
+        while let Some(index) = at
+            && depth.get(index).is_some_and(|d| *d >= max_depth)
+        {
+            at = groups.get(index).and_then(|g| g.parent);
+        }
+        at
+    };
+    let homes: Vec<Option<usize>> = imported.shapes.iter().map(|s| home(s.group)).collect();
     // Keep only groups that still hold a shape after clipping, directly or nested.
     let mut has_shape = vec![false; groups.len()];
-    for (shape, id) in imported.shapes.iter().zip(shape_ids) {
+    for (home, id) in homes.iter().zip(shape_ids) {
         if id.is_some() {
-            for index in group_chain(groups, shape.group) {
+            for index in group_chain(groups, *home) {
                 if let Some(slot) = has_shape.get_mut(index) {
                     *slot = true;
                 }
@@ -831,30 +852,33 @@ fn attach_groups(
         id_of[index] = next_id;
         next_id = next_id.saturating_add(1);
     }
+    // Members in one pass each: child groups first, then direct shapes, in source order.
+    let mut children: Vec<Vec<GroupChild>> = vec![Vec::new(); groups.len()];
+    for (index, group) in groups.iter().enumerate() {
+        if has_shape[index]
+            && let Some(parent) = group.parent
+            && let Some(list) = children.get_mut(parent)
+        {
+            list.push(GroupChild::Group(id_of[index]));
+        }
+    }
+    for (home, id) in homes.iter().zip(shape_ids) {
+        if let (Some(index), Some(id)) = (home, id)
+            && let Some(list) = children.get_mut(*index)
+        {
+            list.push(GroupChild::Shape(*id));
+        }
+    }
     // Parents precede their children in the importer's list, so pushing in index order
     // satisfies the "member group exists" invariant.
-    for (index, group) in groups.iter().enumerate() {
-        if !has_shape[index] {
-            continue;
+    for (index, (group, members)) in groups.iter().zip(children).enumerate() {
+        if has_shape[index] {
+            doc.groups.push(Group {
+                id: id_of[index],
+                name: group_name(group, index),
+                children: members,
+            });
         }
-        let mut children: Vec<GroupChild> = groups
-            .iter()
-            .enumerate()
-            .filter(|(child, g)| g.parent == Some(index) && has_shape[*child])
-            .map(|(child, _)| GroupChild::Group(id_of[child]))
-            .collect();
-        for (shape, id) in imported.shapes.iter().zip(shape_ids) {
-            if let Some(id) = id
-                && shape.group == Some(index)
-            {
-                children.push(GroupChild::Shape(*id));
-            }
-        }
-        doc.groups.push(Group {
-            id: id_of[index],
-            name: group_name(group, index),
-            children,
-        });
     }
     hints
 }
@@ -908,6 +932,35 @@ mod tests_group_walk {
         let inner = doc.groups[1].id;
         assert_eq!(doc.groups[0].children, vec![GroupChild::Group(inner)]);
         assert_eq!(doc.groups[1].children.len(), 1);
+    }
+
+    /// Nesting past the document's group depth used to fail the whole import.
+    #[test]
+    fn groups_deeper_than_the_document_allows_keep_their_shapes() {
+        let levels = stencilcraft_doc::canvas::MAX_GROUP_DEPTH + 6;
+        let svg = format!(
+            "<svg>{}<path d=\"M 0 0 L 5 0 L 5 5 Z\"/>{}</svg>",
+            "<g>".repeat(levels),
+            "</g>".repeat(levels)
+        );
+        let doc = import_with_warnings(&svg, "deep.svg").unwrap().document;
+        assert_eq!(doc.shape_count(), 1);
+        assert!(!doc.groups.is_empty());
+        assert!(doc.groups.len() < levels, "every level was kept");
+        let holders = doc
+            .groups
+            .iter()
+            .filter(|g| g.children.contains(&GroupChild::Shape(1)))
+            .count();
+        assert_eq!(holders, 1, "the shape sits in the deepest kept group");
+    }
+
+    #[test]
+    fn an_empty_inkscape_label_falls_back_to_the_id() {
+        let svg = r#"<svg xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape">
+            <g id="artwork" inkscape:label=""><path d="M 0 0 L 5 0 L 5 5 Z"/></g></svg>"#;
+        let doc = import_with_warnings(svg, "labels.svg").unwrap().document;
+        assert_eq!(doc.groups[0].name, "artwork");
     }
 }
 
