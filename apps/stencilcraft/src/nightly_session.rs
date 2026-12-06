@@ -36,7 +36,14 @@ fn regular_or_missing(path: &Path) -> io::Result<bool> {
 /// never followed, and a reader sees either the old record or the whole new one.
 fn write_record(root: &Path, name: &str, bytes: &[u8]) -> io::Result<()> {
     let staging = root.join(format!("{TEMPORARY}.{}", std::process::id()));
-    let _ = std::fs::remove_file(&staging);
+    if let Err(error) = std::fs::remove_file(&staging)
+        && error.kind() != io::ErrorKind::NotFound
+    {
+        log::warn!(
+            "could not clear stale staging file {}: {error}",
+            staging.display()
+        );
+    }
     let mut file = OpenOptions::new()
         .write(true)
         .create_new(true)
