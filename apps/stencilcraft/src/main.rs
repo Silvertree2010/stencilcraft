@@ -9446,8 +9446,12 @@ mod tests {
         });
         std::fs::remove_file(&dir).unwrap();
         assert!(output.contains("save preferences failed"), "{output}");
+        // The kind depends on the platform: Unix reports `NotADirectory`, Windows reports a
+        // missing path (`NotFound`) when a file stands where the settings folder was.
         assert!(
-            output.contains("NotADirectory") || output.contains("read-only"),
+            ["NotADirectory", "NotFound", "read-only"]
+                .iter()
+                .any(|category| output.contains(category)),
             "{output}"
         );
         assert!(
