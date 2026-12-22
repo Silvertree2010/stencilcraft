@@ -174,7 +174,7 @@ impl Session {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -380,9 +380,9 @@ mod tests {
     }
 
     thread_local! {
-        static CAPTURED: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+        pub(crate) static CAPTURED: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
     }
-    struct CaptureLogger;
+    pub(crate) struct CaptureLogger;
     impl log::Log for CaptureLogger {
         fn enabled(&self, _: &log::Metadata) -> bool {
             true
@@ -396,7 +396,7 @@ mod tests {
     #[test]
     fn stale_staging_warning_names_the_operation_and_error_kind_but_not_the_path() {
         static LOGGER: CaptureLogger = CaptureLogger;
-        log::set_logger(&LOGGER).unwrap();
+        let _ = log::set_logger(&LOGGER);
         log::set_max_level(log::LevelFilter::Warn);
         let fixture = Fixture::new();
         let staging = fixture
